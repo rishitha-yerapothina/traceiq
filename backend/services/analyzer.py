@@ -67,7 +67,7 @@ def run_analysis(db, project_id: str, repo_url: str, pdf_path: str):
 
     # Pull every source record and its CI history. API failures fail the analysis
     # rather than silently creating guessed statistics or CI statuses.
-    recent_runs = get_recent_workflow_runs(repo_url, max_pages=3)
+    try:\n        recent_runs = get_recent_workflow_runs(repo_url, max_pages=3)\n    except Exception as exc:\n        # Actions may be disabled for a repository. Permission, rate-limit, and\n        # network failures must remain visible rather than being called "no CI".\n        if getattr(exc, "status_code", None) != 404:\n            raise\n        recent_runs = []
     runs_by_sha = {}
     for run in recent_runs:
         runs_by_sha.setdefault(run.get("head_sha"), []).append(run)
