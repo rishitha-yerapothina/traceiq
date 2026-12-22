@@ -80,15 +80,6 @@ def run_analysis(db, project_id: str, repo_url: str, pdf_path: str):
         enriched_commits.append((commit, detail, runs_with_jobs))
 
     # Replace prior analysis data only after source retrieval succeeded.
-    for table in ("workflow_jobs", "workflow_runs", "pipeline_stages", "commits", "requirements"):
-        db.execute(text(f"DELETE FROM {table} WHERE project_id=:pid") if table != "workflow_jobs"
-                   else text("""
-                       DELETE FROM workflow_jobs
-                       WHERE workflow_run_id IN (
-                           SELECT id FROM workflow_runs WHERE project_id=:pid
-                       )
-                   """), {"pid": project_id}) if table != "workflow_jobs" else None
-    # Workflow jobs are deleted before their parent runs.
     db.execute(text("""
         DELETE FROM workflow_jobs WHERE workflow_run_id IN
         (SELECT id FROM workflow_runs WHERE project_id=:pid)
