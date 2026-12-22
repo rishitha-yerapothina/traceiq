@@ -11,14 +11,24 @@ def list_commits(project_id: str, db: Session = Depends(get_db)):
     rows = db.execute(text("""
         SELECT id, sha, message, author, commit_date,
                files_changed, lines_added, lines_deleted,
-               pipeline_status, fail_probability
+               pipeline_status, fail_probability,
+               actual_ci_status, actual_ci_conclusion, actual_ci_run_id,
+               actual_ci_run_url, actual_ci_workflow_name,
+               actual_ci_started_at, actual_ci_completed_at,
+               actual_ci_duration_s
         FROM commits WHERE project_id=:pid ORDER BY commit_date DESC
     """), {"pid": project_id}).fetchall()
 
-    return [{"id": r[0], "sha": r[1], "message": r[2], "author": r[3],
-             "date": r[4], "files_changed": r[5], "lines_added": r[6],
-             "lines_deleted": r[7], "pipeline_status": r[8],
-             "fail_probability": r[9]} for r in rows]
+    return [{
+        "id": row[0], "sha": row[1], "message": row[2], "author": row[3],
+        "date": row[4], "files_changed": row[5], "lines_added": row[6],
+        "lines_deleted": row[7], "predicted_pipeline_status": row[8],
+        "predicted_fail_probability": row[9],
+        "actual_ci_status": row[10], "actual_ci_conclusion": row[11],
+        "actual_ci_run_id": row[12], "actual_ci_run_url": row[13],
+        "actual_ci_workflow_name": row[14], "actual_ci_started_at": row[15],
+        "actual_ci_completed_at": row[16], "actual_ci_duration_s": row[17],
+    } for row in rows]
 
 
 @router.get("/{project_id}/stats")
@@ -26,21 +36,16 @@ def commit_stats(project_id: str, db: Session = Depends(get_db)):
     total = db.execute(text(
         "SELECT COUNT(*) FROM commits WHERE project_id=:pid"
     ), {"pid": project_id}).scalar() or 0
-
     by_author = db.execute(text("""
-        SELECT author, COUNT(*) as cnt
-        FROM commits WHERE project_id=:pid
-        GROUP BY author ORDER BY cnt DESC LIMIT 10
+        SELECT author, COUNT(*) AS cnt FROM commits
+        WHERE project_id=:pid GROUP BY author ORDER BY cnt DESC LIMIT 10
     """), {"pid": project_id}).fetchall()
-
-    by_week = db.execute(text("""
-        SELECT substr(commit_date, 1, 10) as day, COUNT(*) as cnt
-        FROM commits WHERE project_id=:pid
-        GROUP BY day ORDER BY day DESC LIMIT 30
+    by_day = db.execute(text("""
+        SELECT substr(commit_date, 1, 10) AS day, COUNT(*) AS cnt
+        FROM commits WHERE project_id=:pid GROUP BY day ORDER BY day DESC LIMIT 30
     """), {"pid": project_id}).fetchall()
-
     return {
         "total": total,
-        "by_author": [{"author": r[0], "count": r[1]} for r in by_author],
-        "by_day":    [{"date": r[0], "count": r[1]} for r in by_week],
+        "by_author": [{"author": row[0], "count": row[1]} for row in by_author],
+        "by_day": [{"date": row[0], "count": row[1]} for row in by_day],
     }
