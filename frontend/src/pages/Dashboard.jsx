@@ -42,6 +42,7 @@ export default function Dashboard({ project }) {
   const [cStats,   setCStats]   = useState(null);
   const [allReqs,  setAllReqs]  = useState([]);
   const [missing,  setMissing]  = useState([]);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [loading,  setLoading]  = useState(true);
   const navigate = useNavigate();
 
@@ -59,9 +60,9 @@ export default function Dashboard({ project }) {
         setMissing(r.data.filter(req => req.status === "missing"));
       }),
     ]).finally(() => setLoading(false));
-  }, [project?.id]);
+  }, [project?.id, refreshKey]);
 
-  if (!project) return (
+  useEffect(() => {\n    if (!project || !["queued", "processing"].includes(summary?.analysis_status)) return;\n    const timer = setInterval(() => setRefreshKey(key => key + 1), 2500);\n    return () => clearInterval(timer);\n  }, [project?.id, summary?.analysis_status]);\n\n  if (!project) return (
     <div className="flex flex-col items-center justify-center h-full gap-3 text-center">
       <Cpu size={40} className="text-indigo-400 opacity-50" />
       <div className="text-gray-400 text-sm">No project loaded.<br />Go to <b className="text-gray-700">Import</b> to add one.</div>
