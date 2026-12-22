@@ -146,7 +146,7 @@ export default function Dashboard({ project }) {
           <div className="flex items-center gap-2 bg-white border border-gray-200 rounded-xl px-4 py-2.5 shadow-sm">
             <span className={`w-2 h-2 rounded-full ${health >= 75 ? "bg-emerald-500" : health >= 50 ? "bg-yellow-500" : "bg-red-500"}`} />
             <span className="text-sm text-gray-600 font-medium">
-              {health >= 75 ? "All Systems Operational" : health >= 50 ? "Needs Attention" : "Critical Issues"}
+              {health >= 75 ? "Strong requirement coverage" : health >= 50 ? "Moderate requirement coverage" : "Low requirement coverage"}
             </span>
           </div>
         </div>
