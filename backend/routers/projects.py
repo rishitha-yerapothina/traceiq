@@ -149,12 +149,12 @@ def get_summary(project_id: str, db: Session = Depends(get_db)):
         "SELECT COUNT(*) FROM commits WHERE project_id=:pid"
     ), {"pid": project_id}).scalar() or 0
     known_ci = db.execute(text("""
-        SELECT COUNT(*) FROM commits
-        WHERE project_id=:pid AND actual_ci_status IN ('success','failure','cancelled','timed_out','action_required','neutral','stale','skipped')
+        SELECT COUNT(*) FROM workflow_runs
+        WHERE project_id=:pid AND status='completed' AND conclusion IS NOT NULL
     """), {"pid": project_id}).scalar() or 0
     successful_ci = db.execute(text("""
-        SELECT COUNT(*) FROM commits
-        WHERE project_id=:pid AND actual_ci_status='success'
+        SELECT COUNT(*) FROM workflow_runs
+        WHERE project_id=:pid AND status='completed' AND conclusion='success'
     """), {"pid": project_id}).scalar() or 0
 
     return {
