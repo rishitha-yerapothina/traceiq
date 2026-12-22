@@ -69,8 +69,14 @@ def pipeline_stats(project_id: str, db: Session = Depends(get_db)):
           AND conclusion='failure'
         GROUP BY name ORDER BY COUNT(*) DESC
     """), {"pid": project_id}).fetchall()
-    known_completed = sum(count for conclusion, count in by_conclusion if conclusion not in {"unknown", "queued", "in_progress"})
-    succeeded = sum(count for conclusion, count in by_conclusion if conclusion == "success")
+    known_completed = db.execute(text("""
+        SELECT COUNT(*) FROM workflow_runs
+        WHERE project_id=:pid AND status='completed' AND conclusion IS NOT NULL
+    """), {"pid": project_id}).scalar() or 0
+    succeeded = db.execute(text("""
+        SELECT COUNT(*) FROM workflow_runs
+        WHERE project_id=:pid AND status='completed' AND conclusion='success'
+    """), {"pid": project_id}).scalar() or 0
     return {
         "total": totals,
         "by_conclusion": [{"conclusion": row[0], "count": row[1]} for row in by_conclusion],
