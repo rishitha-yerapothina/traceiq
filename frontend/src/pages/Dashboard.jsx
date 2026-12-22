@@ -72,7 +72,7 @@ export default function Dashboard({ project }) {
     <div>
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
-        <p className="text-gray-500 text-sm mt-1">Pipeline health and requirement traceability overview</p>
+        <p className="text-gray-500 text-sm mt-1">Requirement coverage and observed GitHub CI overview</p>
       </div>
       <div className="grid grid-cols-4 gap-4 mb-6">
         {[1,2,3,4].map(i => <SkeletonCard key={i} />)}
@@ -80,7 +80,7 @@ export default function Dashboard({ project }) {
     </div>
   );
 
-  const health = summary?.health_score ?? 0;
+  const health = summary?.impl_pct ?? 0;
   const hColor  = health >= 75 ? "text-emerald-500" : health >= 50 ? "text-yellow-500" : "text-red-500";
   const hBarCol = health >= 75 ? "bg-emerald-500"   : health >= 50 ? "bg-yellow-500"   : "bg-red-500";
 
@@ -92,12 +92,17 @@ export default function Dashboard({ project }) {
   const alerts = [];
   if (summary?.missing > 0)
     alerts.push({ level: "red",    msg: `${summary.missing} requirement${summary.missing > 1 ? "s" : ""} not implemented yet` });
-  if (pStats?.failed > 0)
-    alerts.push({ level: "red",    msg: `${pStats.failed} pipeline run${pStats.failed > 1 ? "s" : ""} predicted to fail` });
+  const observedFailures = (pStats?.by_conclusion || []).filter(item => item.conclusion === "failure").reduce((sum, item) => sum + item.count, 0);
+  if (observedFailures > 0)
+    alerts.push({ level: "red", msg: `${observedFailures} observed GitHub Actions run${observedFailures > 1 ? "s" : ""} failed` });
   if (summary?.impl_pct < 50)
     alerts.push({ level: "yellow", msg: "Less than 50% of requirements are implemented" });
+  if (summary?.analysis_status === "failed")
+    alerts.push({ level: "red", msg: `Analysis failed: ${summary.analysis_error || "check the backend logs"}` });
+  if (summary?.analysis_status === "processing" || summary?.analysis_status === "queued")
+    alerts.push({ level: "yellow", msg: `Project analysis is ${summary.analysis_status}` });
   if (alerts.length === 0)
-    alerts.push({ level: "green",  msg: "All systems operational — no active alerts" });
+    alerts.push({ level: "green", msg: "No active requirement or observed CI alerts" });
 
   const funcImpl  = allReqs.filter(r => r.type === "F"  && r.status === "implemented").length;
   const funcMiss  = allReqs.filter(r => r.type === "F"  && r.status === "missing").length;
@@ -121,7 +126,7 @@ export default function Dashboard({ project }) {
       <div className="flex items-start justify-between mb-8">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
-          <p className="text-gray-500 text-sm mt-1">Pipeline health and requirement traceability overview</p>
+          <p className="text-gray-500 text-sm mt-1">Requirement coverage and observed GitHub CI overview</p>
         </div>
         <div className="flex items-center gap-3 no-print">
           <button
@@ -145,20 +150,20 @@ export default function Dashboard({ project }) {
         <MetricCard icon={FileText}    label="Total Requirements" value={summary?.total_requirements ?? 0} sub="Extracted from PDF"              color="indigo"  />
         <MetricCard icon={CheckCircle} label="Implemented"        value={summary?.implemented ?? 0}        sub={`${summary?.impl_pct ?? 0}% coverage`} color="emerald" />
         <MetricCard icon={GitCommit}   label="Total Commits"      value={summary?.total_commits ?? 0}      sub="From GitHub history"            color="blue"    />
-        <MetricCard icon={GitBranch}   label="Pipeline Pass Rate" value={`${summary?.pipeline_pass_rate ?? 0}%`} sub={`${pStats?.failed ?? 0} predicted failures`} color="purple" />
+        <MetricCard icon={GitBranch}   label="Actual CI Success" value={summary?.ci_success_rate == null ? "—" : `${summary.ci_success_rate}%`} sub={`${summary?.ci_runs_known ?? 0} commits with known CI`} color="purple" />
       </div>
 
       {/* health score + chart */}
       <div className="grid grid-cols-3 gap-4 mb-6">
         <div className="bg-white border border-gray-200 rounded-2xl p-6 flex flex-col items-center justify-center shadow-sm print-card">
-          <div className="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-4">Health Score</div>
+          <div className="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-4">Requirement Coverage</div>
           <div className={`text-6xl font-bold tracking-tight ${hColor}`}>{health.toFixed(0)}</div>
           <div className="text-gray-400 text-sm mt-1">/100</div>
           <div className="w-full bg-gray-100 rounded-full h-2 mt-5">
             <div className={`h-2 rounded-full transition-all ${hBarCol}`} style={{ width: `${health}%` }} />
           </div>
           <div className={`text-sm font-semibold mt-3 ${hColor}`}>
-            {health >= 75 ? "Healthy" : health >= 50 ? "Warning" : "Critical"}
+            {summary?.analysis_status === "failed" ? "Analysis failed" : summary?.analysis_status === "processing" || summary?.analysis_status === "queued" ? "Analysis in progress" : "Coverage"}
           </div>
         </div>
 
