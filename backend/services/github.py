@@ -106,10 +106,17 @@ def get_commit_detail(repo_url: str, sha: str) -> dict:
 def get_workflow_runs(repo_url: str, commit_sha: str) -> list:
     """Return real GitHub Actions workflow runs associated with a commit."""
     owner, repo = _parse_owner_repo(repo_url)
-    data = _request(
-        f"/repos/{owner}/{repo}/actions/runs",
-        params={"head_sha": commit_sha, "per_page": 100},
-    )
+    try:
+        data = _request(
+            f"/repos/{owner}/{repo}/actions/runs",
+            params={"head_sha": commit_sha, "per_page": 100},
+        )
+    except GitHubAPIError as exc:
+        # GitHub returns 404 when Actions are unavailable/disabled for a repo.
+        # The repository and commit were already verified by earlier API calls.
+        if exc.status_code == 404:
+            return []
+        raise
     return data.get("workflow_runs") or []
 
 
