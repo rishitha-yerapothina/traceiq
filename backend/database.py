@@ -1,5 +1,5 @@
 import os
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import sessionmaker
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./traceiq.db")
@@ -103,9 +103,7 @@ CREATE TABLE IF NOT EXISTS pipeline_stages (
 
 
 def _ensure_columns(conn, table: str, columns: dict[str, str]):
-    existing = {
-        row[1] for row in conn.execute(text(f"PRAGMA table_info({table})")).fetchall()
-    }
+    existing = {column["name"] for column in inspect(conn).get_columns(table)}
     for name, definition in columns.items():
         if name not in existing:
             conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {definition}"))
