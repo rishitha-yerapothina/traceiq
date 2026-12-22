@@ -51,7 +51,7 @@ def run_analysis(db, project_id: str, repo_url: str, pdf_path: str):
     from services.pdf_parser import extract_requirements
     from services.github import (
         get_commits, get_commit_detail, get_repo_tree,
-        get_workflow_runs, get_workflow_jobs,
+        get_recent_workflow_runs, get_workflow_jobs,
     )
     from ml.inference import semantic_similarity, predict_pipeline
 
@@ -67,10 +67,15 @@ def run_analysis(db, project_id: str, repo_url: str, pdf_path: str):
 
     # Pull every source record and its CI history. API failures fail the analysis
     # rather than silently creating guessed statistics or CI statuses.
+    recent_runs = get_recent_workflow_runs(repo_url, max_pages=3)
+    runs_by_sha = {}
+    for run in recent_runs:
+        runs_by_sha.setdefault(run.get("head_sha"), []).append(run)
+
     enriched_commits = []
     for commit in commit_sources:
         detail = get_commit_detail(repo_url, commit["sha"])
-        workflow_runs = get_workflow_runs(repo_url, commit["sha"])
+        workflow_runs = runs_by_sha.get(commit["sha"], [])
         runs_with_jobs = []
         for run in workflow_runs:
             run_id = run.get("id")
