@@ -157,7 +157,7 @@ export default function Dashboard({ project }) {
         <MetricCard icon={FileText}    label="Total Requirements" value={summary?.total_requirements ?? 0} sub="Extracted from PDF"              color="indigo"  />
         <MetricCard icon={CheckCircle} label="Implemented"        value={summary?.implemented ?? 0}        sub={`${summary?.impl_pct ?? 0}% coverage`} color="emerald" />
         <MetricCard icon={GitCommit}   label="Total Commits"      value={summary?.total_commits ?? 0}      sub="From GitHub history"            color="blue"    />
-        <MetricCard icon={GitBranch}   label="Actual CI Success" value={summary?.ci_success_rate == null ? "—" : `${summary.ci_success_rate}%`} sub={`${summary?.ci_runs_known ?? 0} commits with known CI`} color="purple" />
+        <MetricCard icon={GitBranch}   label="Actual CI Success" value={summary?.ci_success_rate == null ? "—" : `${summary.ci_success_rate}%`} sub={`${summary?.ci_runs_known ?? 0} completed workflow runs`} color="purple" />
       </div>
 
       {/* health score + chart */}
