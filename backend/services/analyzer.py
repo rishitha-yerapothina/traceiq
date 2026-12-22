@@ -190,7 +190,7 @@ def run_analysis(db, project_id: str, repo_url: str, pdf_path: str):
             "run_url": latest_run.get("html_url") if latest_run else None,
             "workflow": latest_run.get("name") if latest_run else None,
             "started": latest_run.get("run_started_at") if latest_run else None,
-            "completed": latest_run.get("updated_at") if latest_run else None,
+            "completed": latest_run.get("updated_at") if latest_run and latest_run.get("status") == "completed" else None,
             "duration": latest_duration,
             "checked": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         })
