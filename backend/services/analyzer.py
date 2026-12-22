@@ -89,8 +89,10 @@ def run_analysis(db, project_id: str, repo_url: str, pdf_path: str):
     db.execute(text("DELETE FROM commits WHERE project_id=:pid"), {"pid": project_id})
     db.execute(text("DELETE FROM requirements WHERE project_id=:pid"), {"pid": project_id})
 
+    requirement_ids = []
     for requirement in reqs:
         req_id = str(uuid.uuid4())
+        requirement_ids.append(req_id)
         db.execute(text("""
             INSERT INTO requirements (id, project_id, text, type, status, confidence)
             VALUES (:id, :pid, :body, :kind, 'missing', :confidence)
@@ -101,7 +103,7 @@ def run_analysis(db, project_id: str, repo_url: str, pdf_path: str):
 
     if code_entries and reqs:
         code_texts = [entry["nl_summary"] for entry in code_entries]
-        for requirement in reqs:
+        for requirement, req_id in zip(reqs, requirement_ids):
             scores = semantic_similarity(requirement["text"], code_texts)
             if not scores:
                 continue
@@ -112,13 +114,13 @@ def run_analysis(db, project_id: str, repo_url: str, pdf_path: str):
                 UPDATE requirements
                 SET status=:status, confidence=:confidence,
                     linked_function=:function, linked_file=:filepath
-                WHERE project_id=:pid AND text=:body
+                WHERE id=:req_id
             """), {
                 "status": "implemented" if best_score >= 0.25 else "missing",
                 "confidence": round(best_score, 3),
                 "function": best_entry["function_name"],
                 "filepath": best_entry["file_path"],
-                "pid": project_id, "body": requirement["text"],
+                "req_id": req_id,
             })
 
     for commit, detail, runs_with_jobs in enriched_commits:
@@ -161,7 +163,8 @@ def run_analysis(db, project_id: str, repo_url: str, pdf_path: str):
         )
         actual_status = _run_status(latest_run) if latest_run else "unknown"
         latest_duration = _duration_seconds(
-            latest_run.get("run_started_at"), latest_run.get("updated_at")
+            latest_run.get("run_started_at"),
+            latest_run.get("updated_at") if latest_run.get("status") == "completed" else None,
         ) if latest_run else None
 
         db.execute(text("""
@@ -198,7 +201,8 @@ def run_analysis(db, project_id: str, repo_url: str, pdf_path: str):
         for run, jobs in runs_with_jobs:
             run_id = str(uuid.uuid4())
             duration = _duration_seconds(
-                run.get("run_started_at"), run.get("updated_at")
+                run.get("run_started_at"),
+                run.get("updated_at") if run.get("status") == "completed" else None,
             )
             db.execute(text("""
                 INSERT INTO workflow_runs (
