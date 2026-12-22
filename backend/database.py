@@ -135,6 +135,14 @@ def init_db():
             "actual_ci_duration_s": "REAL",
             "ci_checked_at": "TEXT",
         })
+
+        # Existing projects predate analysis lifecycle tracking. Do not leave them
+        # permanently polling as if a new background task were running.
+        conn.execute(text("""
+            UPDATE projects
+            SET analysis_status='legacy'
+            WHERE analysis_status='queued' AND analysis_updated_at IS NULL
+        """))
         # Existing pipeline_status values were model predictions, not CI outcomes.
         # Preserve them as predictions and explicitly mark actual CI as unknown.
         conn.execute(text("""
