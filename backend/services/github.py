@@ -113,6 +113,22 @@ def get_workflow_runs(repo_url: str, commit_sha: str) -> list:
     return data.get("workflow_runs") or []
 
 
+def get_recent_workflow_runs(repo_url: str, max_pages: int = 3) -> list:
+    """Fetch recent Actions runs in bounded repository-level requests."""
+    owner, repo = _parse_owner_repo(repo_url)
+    runs = []
+    for page in range(1, max_pages + 1):
+        data = _request(
+            f"/repos/{owner}/{repo}/actions/runs",
+            params={"per_page": 100, "page": page},
+        )
+        page_runs = data.get("workflow_runs") or []
+        runs.extend(page_runs)
+        if len(page_runs) < 100:
+            break
+    return runs
+
+
 def get_workflow_jobs(repo_url: str, run_id: int) -> list:
     """Return actual job results for one GitHub Actions workflow run."""
     owner, repo = _parse_owner_repo(repo_url)
